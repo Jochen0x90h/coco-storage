@@ -155,7 +155,7 @@ protected:
     bool isCloseEntryValid(const Entry &entry);
 
     // erase a sector
-    AwaitableCoroutine eraseSector(int index);
+    AwaitableCoroutine eraseSector(int index, bool checkEmpty = false);
 
     // copy an entry in the given sector to the current sector
     void copyEntry(int sector, Entry &entry);

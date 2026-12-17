@@ -134,7 +134,7 @@ AwaitableCoroutine BufferStorage::mount(int &result) {
 
     // make sure the next sector is empty which is not the case when copying of tail to empty sector was interrupted
     int next = head + 1 == info_.sectorCount ? 0 : head + 1;
-    co_await eraseSector(next);
+    co_await eraseSector(next, true);
 
 
     switch (foundState) {
@@ -608,9 +608,38 @@ bool BufferStorage::isCloseEntryValid(const Entry &entry) {
     return true;
 }
 
-AwaitableCoroutine BufferStorage::eraseSector(int index) {
+AwaitableCoroutine BufferStorage::eraseSector(int index, bool checkEmpty) {
     auto &buffer = buffer_;
     int sectorOffset = index * info_.sectorSize;
+
+    // check if sector is empty
+    if (checkEmpty) {
+        int s = info_.sectorSize;
+        int offset = sectorOffset;
+        while (s > 0) {
+            int capacity = buffer.capacity() & ~(info_.wordSize - 1);
+            int toRead = std::min(s, capacity);
+
+            co_await read(offset, toRead);
+
+            for (int i = 0; i < toRead; ++i) {
+                if (buffer[i] != 0xff)
+                    goto notEmpty;
+            }
+
+            offset += toRead;
+            s -= toRead;
+        }
+
+        // sector is already empty: do nothing
+        co_return;
+
+        // sector is not empty yet: erase
+    notEmpty:
+        ;
+    }
+
+    //debug::out << "BufferStorage: erase sector\n";
 
     if ((info_.flags & Flags::ERASE) == 0) {
         // erase command not supported: explicitly fill with 0xff
